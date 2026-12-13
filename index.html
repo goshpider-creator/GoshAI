@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>goshAI</title>
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--bg:#14161c;--card:#1f222b;--line:#323644;--text:#eef0f6;--dim:#9a9fb0;--z:#4ea1ff}
+body{height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font:15px/1.55 system-ui}
+button,textarea,input{font:inherit;color:inherit;border:0;background:none}
+textarea{outline:0}
+button{transition:.2s}
+button:active{transform:scale(.93)}
+header{display:flex;align-items:center;gap:8px;padding:12px 14px}
+h1{flex:1;font-size:19px}
+h2{font-size:25px}
+.btn{padding:7px 13px;border-radius:99px;background:var(--card)}
+nav{display:flex;gap:8px;padding:0 14px 8px;overflow-x:auto;flex-shrink:0}
+nav button{white-space:nowrap;padding:5px 14px;border-radius:99px;border:1px solid var(--line);color:var(--dim)}
+nav button.on{background:var(--text);border-color:var(--text);color:var(--bg)}
+#chat{flex:1;overflow-y:auto;padding:8px 14px}
+.hero{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.hero::after{content:"";position:fixed;left:-50%;right:-50%;bottom:0;height:50%;background:linear-gradient(#4ea1ff2a 1px,transparent 1px) 0 0/100% 32px,linear-gradient(90deg,#4ea1ff2a 1px,transparent 1px) 0 0/32px 100%;transform:perspective(300px) rotateX(55deg);transform-origin:bottom;pointer-events:none;z-index:-1}
+.cube{--s:66px;width:var(--s);height:var(--s);position:relative;flex-shrink:0;transform-style:preserve-3d;animation:spin 8s linear infinite;margin:18px}
+.cube i{position:absolute;inset:0;border:2px solid rgb(var(--c));background:rgba(var(--c),.2);border-radius:5px;transform:var(--r) translateZ(calc(var(--s)/2))}
+.cube i:nth-child(1){--r:rotateY(0deg);--c:78,161,255}
+.cube i:nth-child(2){--r:rotateY(90deg);--c:255,92,108}
+.cube i:nth-child(3){--r:rotateY(180deg);--c:78,161,255}
+.cube i:nth-child(4){--r:rotateY(-90deg);--c:255,92,108}
+.cube i:nth-child(5){--r:rotateX(90deg);--c:123,216,143}
+.cube i:nth-child(6){--r:rotateX(-90deg);--c:123,216,143}
+.sm{--s:18px;margin:8px;animation-duration:1.3s}
+.idea{width:100%;max-width:420px;text-align:left;padding:12px 16px;border-radius:14px;background:var(--card);animation:up .5s both}
+.msg{margin:16px 0;overflow-wrap:anywhere;animation:up .3s both}
+.user{width:fit-content;max-width:85%;margin-left:auto;padding:10px 14px;border-radius:20px 20px 4px 20px;background:#2c3142;white-space:pre-wrap}
+.p{white-space:pre-wrap;margin:8px 0;animation:up .45s both}
+.code{margin:10px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0c0d11;animation:up .45s both}
+.code div{display:flex;justify-content:space-between;padding:6px 12px;background:var(--card);color:var(--dim);font-size:13px}
+pre{padding:12px;overflow:auto;font-size:13px}
+code{background:var(--card);border-radius:5px;padding:1px 5px}
+footer{margin:8px 12px 12px;display:flex;align-items:flex-end;gap:8px;padding:6px 6px 6px 16px;border-radius:26px;background:var(--card);border:1px solid var(--line);transition:.25s}
+footer:focus-within{border-color:var(--z);box-shadow:0 0 0 3px #4ea1ff33}
+textarea{flex:1;resize:none;max-height:130px;padding:8px 0}
+#send{width:40px;height:40px;border-radius:50%;background:var(--z);color:#08121f;font-size:20px;font-weight:700}
+#send:disabled{opacity:.35}
+dialog{margin:auto auto 0;width:100%;max-width:100%;border:0;border-radius:24px 24px 0 0;padding:20px;background:var(--card);color:var(--text)}
+dialog[open]{animation:up .3s}
+dialog::backdrop{background:#000a}
+dialog input{width:100%;padding:12px;margin:12px 0;border:1px solid var(--line);border-radius:12px}
+@keyframes up{from{opacity:0;transform:translateY(14px)}}
+@keyframes spin{from{transform:rotateX(-28deg) rotateY(0)}to{transform:rotateX(-28deg) rotateY(360deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><h1>goshAI</h1><button class="btn" id="key">Clave</button><button class="btn" id="new">Nuevo</button></header>
+<nav id="modes"></nav>
+<main id="chat"></main>
+<footer><textarea id="t" rows="1" placeholder="Pídele algo a goshAI"></textarea><button id="send" aria-label="Enviar">↑</button></footer>
+<dialog id="dlg"><b>Tu clave de Google AI Studio</b><input id="k" type="password" placeholder="Pega la clave aquí"><button class="btn" id="ok">Guardar clave</button></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const CUBE='<i></i>'.repeat(6);
+const MODELS=['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-flash-latest'];
+const MODES={
+ 'Roblox':['Experto en Roblox Studio. Da scripts Luau completos, di el tipo de script y dónde ponerlo. Para modelos 3D, da un script para la barra de comandos que los construya con Parts.',['Crea un sistema de monedas','Construye una casa con Parts','Haz un NPC que me siga']],
+ 'Minecraft':['Experto en Minecraft Bedrock y Java: add-ons, datapacks, comandos y mods. Pregunta la edición si importa. Indica cada archivo y su ruta.',['Un add-on con una espada de fuego','Un datapack con un minijuego','Comandos para un lobby']],
+ 'Modelo 3D':['Genera modelos 3D como archivo OBJ completo o script de Blender en Python, y explica cómo importarlo.',['Un cofre low poly','Un árbol para mi juego','Una espada en Blender']],
+ 'General':['Ayuda a diseñar y programar videojuegos en cualquier motor.',['Dame ideas para un juego','Diseña las mecánicas de un RPG','Planifica mi primer juego']]};
+let mode='Roblox',hist=[];
+try{hist=JSON.parse(localStorage.hist)}catch(e){}
+const save=()=>localStorage.hist=JSON.stringify(hist.slice(-20));
+const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls||'';if(text)e.textContent=text;return e};
+const fmt=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/^#{1,4} (.*)$/gm,'<b>$1</b>').replace(/^(\s*)[*-] /gm,'$1• ');
+function copy(s){const a=el('textarea');a.value=s;document.body.append(a);a.select();document.execCommand('copy');a.remove()}
+function home(){
+ const h=el('div','hero'),c=el('div','cube');c.innerHTML=CUBE;
+ h.append(c,el('h2','','¿Qué creamos hoy?'));
+ MODES[mode][1].forEach((s,i)=>{const b=el('button','idea',s);b.style.animationDelay=i*.1+'s';b.onclick=()=>{$('t').value=s;send()};h.append(b)});
+ $('chat').replaceChildren(h);
+}
+function add(role,text){
+ $('chat').querySelector('.hero')?.remove();
+ const d=el('div','msg'+(role=='user'?' user':''));
+ if(role=='user')d.textContent=text;
+ else{
+  let n=0;const show=e=>{e.style.animationDelay=Math.min(n++*.12,1.5)+'s';d.append(e)};
+  text.split('```').forEach((s,i)=>{
+   if(i%2){
+    const code=s.replace(/^[\w+-]*\n/,''),box=el('div','code'),top=el('div'),b=el('button','','Copiar');
+    b.onclick=()=>{copy(code);b.textContent='Copiado ✓'};
+    top.append(el('span','',s.match(/^([\w+-]*)\n/)?.[1]||'código'),b);
+    box.append(top,el('pre','',code));show(box);
+   }else s.split(/\n{2,}/).filter(x=>x.trim()).forEach(x=>{const p=el('div','p');p.innerHTML=fmt(x.trim());show(p)});
+  });
+ }
+ $('chat').append(d);d.scrollIntoView({behavior:'smooth'});return d;
+}
+const grow=()=>{const t=$('t');t.style.height='auto';t.style.height=t.scrollHeight+'px'};
+async function send(){
+ const text=$('t').value.trim();
+ if(!text||$('send').disabled)return;
+ if(!localStorage.key){$('dlg').showModal();return}
+ $('t').value='';grow();add('user',text);hist.push({role:'user',parts:[{text}]});
+ $('send').disabled=true;
+ const wait=el('div','msg'),c=el('div','cube sm');c.innerHTML=CUBE;wait.append(c);
+ $('chat').append(wait);wait.scrollIntoView({behavior:'smooth'});
+ const body=JSON.stringify({systemInstruction:{parts:[{text:'Eres goshAI. Responde en español, claro y práctico. '+MODES[mode][0]}]},contents:hist.slice(-19)});
+ let err='';
+ for(const m of MODELS){
+  try{
+   const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':localStorage.key},body});
+   const j=await r.json();
+   if(!r.ok){err=j.error.message;continue}
+   const out=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+   if(!out){err='Respuesta vacía';continue}
+   wait.remove();add('model',out);hist.push({role:'model',parts:[{text:out}]});save();
+   $('send').disabled=false;return;
+  }catch(e){err=e.message}
+ }
+ wait.textContent='No se pudo responder: '+err;hist.pop();$('t').value=text;grow();$('send').disabled=false;
+}
+for(const m in MODES){
+ const b=el('button',m==mode?'on':'',m);
+ b.onclick=()=>{mode=m;[...$('modes').children].forEach(x=>x.className=x==b?'on':'');if(!hist.length)home()};
+ $('modes').append(b);
+}
+$('send').onclick=send;$('t').oninput=grow;
+$('key').onclick=()=>{$('k').value=localStorage.key||'';$('dlg').showModal()};
+$('ok').onclick=()=>{localStorage.key=$('k').value.trim();$('dlg').close()};
+$('dlg').onclick=e=>{if(e.clientY<$('dlg').getBoundingClientRect().top)$('dlg').close()};
+$('new').onclick=()=>{
+ const b=$('new');if($('send').disabled)return;
+ if(b.textContent=='¿Borrar?'){hist=[];save();home();b.textContent='Nuevo'}
+ else{b.textContent='¿Borrar?';setTimeout(()=>b.textContent='Nuevo',2500)}
+};
+if(hist.length)hist.forEach(h=>add(h.role,h.parts[0].text));else home();
+</script></body></html>
